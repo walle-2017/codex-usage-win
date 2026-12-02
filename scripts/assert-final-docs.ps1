@@ -55,16 +55,22 @@ if (-not $Joined.Contains('--diagnose') -or -not $Troubleshooting.Contains('code
     throw 'User-facing docs must document opt-in diagnostics and rotation.'
 }
 
-# Documentation reset: retain an empty changelog file but do not expose obsolete notes.
-if (-not (Test-Path -LiteralPath 'CHANGELOG.md' -PathType Leaf) -or
-    (Get-Item -LiteralPath 'CHANGELOG.md').Length -ne 0) {
-    throw 'CHANGELOG.md must exist and remain empty after the audit reset.'
+# Keep release notes for this maintained product; do not restore pre-reset notes.
+if (-not (Test-Path -LiteralPath 'CHANGELOG.md' -PathType Leaf)) {
+    throw 'CHANGELOG.md is required.'
+}
+$Cargo = Get-Content -Raw -LiteralPath 'Cargo.toml'
+$VersionMatch = [regex]::Match($Cargo, '(?ms)^\[package\]\s*.*?^version\s*=\s*"(?<version>\d+\.\d+\.\d+)"')
+if (-not $VersionMatch.Success) {
+    throw 'Unable to locate the package version for changelog verification.'
+}
+$Version = [regex]::Escape($VersionMatch.Groups['version'].Value)
+$Changelog = Get-Content -Raw -LiteralPath 'CHANGELOG.md'
+if ($Changelog -notmatch "(?m)^## v$Version(?:\s|$)") {
+    throw 'CHANGELOG.md must contain release notes for the current Cargo package version.'
 }
 if (Test-Path -LiteralPath 'CONTRIBUTING.md' -PathType Leaf) {
     throw 'The retired CONTRIBUTING.md document must not be present.'
-}
-if ($Readme.Contains('(CHANGELOG.md)') -or $ReadmeZh.Contains('(CHANGELOG.md)')) {
-    throw 'README links must not direct users to the empty changelog.'
 }
 if ($Readme -notmatch 'resvg' -or $ReadmeZh -notmatch 'resvg' -or
     $Readme -match 'Direct2D anti-aliased vector icons' -or

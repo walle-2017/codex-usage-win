@@ -4,7 +4,8 @@ This document records the maintained product constraints for **Codex Usage Win**
 
 ## Current baseline
 
-- Current release: `v1.0.0`
+- Source version: defined in `Cargo.toml`
+- Current published release: [latest stable release](https://github.com/walle-2017/codex-usage-win/releases/latest)
 - Repository: `walle-2017/codex-usage-win`
 - Product name: `Codex Usage Win`
 - Standalone executable: `codex-usage-win.exe`
