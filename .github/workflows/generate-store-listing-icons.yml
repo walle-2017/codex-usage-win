@@ -19,11 +19,7 @@ jobs:
           python -m pip install Pillow==11.3.0
           python store-listing/icons/generate.py
           python store-listing/icons/generate.py --check
-          python - <<'PY'
-          from PIL import Image, ImageChops
-          with Image.open('docs/assets/store-icon.png') as a, Image.open('store-listing/icons/store-icon-300.png') as b:
-              assert ImageChops.difference(a.convert('RGB'), b.convert('RGB')).getbbox() is None
-          PY
+          cmp docs/assets/store-icon.png store-listing/icons/store-icon-300.png
       - name: Commit generated listing images
         run: |
           git config user.name "github-actions[bot]"
