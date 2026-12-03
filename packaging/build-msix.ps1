@@ -33,7 +33,7 @@ if (-not (Test-Path -LiteralPath $exePath -PathType Leaf)) {
     throw "Release executable not found: $exePath. Run 'cargo build --release' first."
 }
 
-$sourceIcon = Join-Path $repoRoot "docs\assets\icon.png"
+$sourceIcon = Join-Path $repoRoot "assets\app-icons\source\icon.png"
 if (-not (Test-Path -LiteralPath $sourceIcon -PathType Leaf)) {
     throw "Source icon not found: $sourceIcon"
 }

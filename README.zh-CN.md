@@ -4,7 +4,7 @@
 [English](README.md) | **简体中文**
 
 <p align="center">
-  <img src="docs/assets/icon.png" alt="Codex Usage Win 图标" width="112" height="112">
+  <img src="assets/app-icons/source/icon.png" alt="Codex Usage Win 图标" width="112" height="112">
 </p>
 
 # Codex Usage Win

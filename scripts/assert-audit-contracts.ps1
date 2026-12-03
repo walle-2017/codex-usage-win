@@ -34,14 +34,35 @@ if ($packaging -notmatch 'cargo build --release --no-default-features --features
     $store -notmatch 'steps\.package_version\.outputs\.msix_version') {
     throw 'MSIX packaging docs, embedded assets triggers or version handling are inconsistent.'
 }
-if ($generator -notmatch 'DOC_ICON_DIR' -or
+if ($generator -notmatch 'APP_ICON_DIR' -or
     $generator -match 'codex-usage-icon\.png') {
     throw 'Icon generator must output the actual documented icon asset.'
 }
-$required = @('src/icons/icon.ico', 'src/icons/256x256.png', 'docs/assets/icon.png')
+$required = @(
+    'assets/app-icons/runtime/icon.ico',
+    'assets/app-icons/runtime/256x256.png',
+    'assets/app-icons/source/icon.png',
+    'assets/app-icons/store/store-icon-300.png',
+    'assets/app-icons/store/store-icon-150.png',
+    'assets/app-icons/store/store-icon-71.png'
+)
 foreach ($file in $required) {
     if (-not (Test-Path -LiteralPath (Join-Path $root $file) -PathType Leaf)) {
         throw "Missing referenced runtime/documentation icon: $file"
     }
 }
-Write-Output 'PASS: audited documentation, dynamic Store packaging, and retained icon assets are consistent.'
+# Prevent legacy icon paths from reappearing.
+foreach ($legacy in @('docs/assets/icon.png', 'docs/assets/store-icon.png', 'src/icons', 'store-listing/icons')) {
+    if (Test-Path -LiteralPath (Join-Path $root $legacy)) {
+        throw "Obsolete icon path exists: $legacy"
+    }
+}
+$legacyPattern = 'docs[/\\]+assets[/\\]+(icon\.png|store-icon\.png)|src[/\\]+icons[/\\]+|store-listing[/\\]+icons'
+$hits = git -C $root grep -n -I -E $legacyPattern -- . ':(exclude)scripts/assert-audit-contracts.ps1' 2>$null
+if ($LASTEXITCODE -eq 0) {
+    throw "Obsolete icon references remain: $($hits -join '; ')"
+}
+if ($LASTEXITCODE -ne 1) {
+    throw 'git grep failed during icon path validation.'
+}
+Write-Output 'PASS: audited documentation, dynamic Store packaging, and consolidated icon assets are consistent.'
