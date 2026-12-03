@@ -741,23 +741,7 @@ pub fn open_or_focus_on_widget(parent: HWND, widget: HWND, snapshot: StyleWindow
         let dpi = position_new_settings_window(hwnd, widget, widget_work_area);
         let s = |v: i32| ((v as i64 * dpi as i64 + 48) / 96) as i32;
 
-        let font_name = native_interop::wide_str(fonts::face(fonts::FontRole::Ui, Some(snapshot.language)));
-        let font = CreateFontW(
-            -s(14),
-            0,
-            0,
-            0,
-            FW_NORMAL.0 as i32,
-            0,
-            0,
-            0,
-            DEFAULT_CHARSET.0 as u32,
-            OUT_TT_PRECIS.0 as u32,
-            CLIP_DEFAULT_PRECIS.0 as u32,
-            CLEARTYPE_QUALITY.0 as u32,
-            (DEFAULT_PITCH.0 | FF_DONTCARE.0) as u32,
-            PCWSTR::from_raw(font_name.as_ptr()),
-        );
+        let font = create_settings_ui_font(hwnd, snapshot.language);
         let mono_name = native_interop::wide_str(fonts::face(fonts::FontRole::Mono, None));
         let json_font = CreateFontW(
             -s(13),
@@ -1015,7 +999,7 @@ const SETTINGS_CARD_RADIUS: i32 = 10;
 const SETTINGS_CARD_INSET_X: i32 = 18;
 const SETTINGS_CHOICE_LABEL_RIGHT: i32 = 338;
 const SETTINGS_EDITOR_HEIGHT: i32 = 164;
-const SETTINGS_EDITOR_CHANNEL_GAP: i32 = 30;
+const SETTINGS_EDITOR_CHANNEL_GAP: i32 = 32;
 
 
 

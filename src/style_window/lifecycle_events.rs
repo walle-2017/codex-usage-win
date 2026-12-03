@@ -31,6 +31,7 @@ pub(super) unsafe fn handle_settings_lifecycle_message(
                 suggested.bottom - suggested.top,
                 SWP_NOZORDER | SWP_NOACTIVATE,
             );
+            refresh_settings_ui_font(hwnd);
             layout_numeric_edits(hwnd);
             layout_hex_edits(hwnd);
             layout_settings_children(hwnd);
