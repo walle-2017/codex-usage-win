@@ -155,8 +155,9 @@ extern "C" __declspec(dllexport) int codex_draw_rounded_rect(
             D2D1::PixelFormat(
                 DXGI_FORMAT_B8G8R8A8_UNORM,
                 D2D1_ALPHA_MODE_IGNORE),
-            0.0f,
-            0.0f,
+            // All Rust rectangles and radii are already in physical pixels.
+            96.0f,
+            96.0f,
             D2D1_RENDER_TARGET_USAGE_NONE,
             D2D1_FEATURE_LEVEL_DEFAULT);
 

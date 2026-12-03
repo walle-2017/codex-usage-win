@@ -26,6 +26,11 @@ pub(super) unsafe fn handle_settings_scheduled_message(
     match msg {
         WM_SETTINGS_PREWARM_GALLERY => {
             SETTINGS_GALLERY_WARM_REQUESTED.with(|cell| cell.set(false));
+            // A previously queued warmup may arrive in the move/size loop.
+            // The normal final paint will request it again after dragging.
+            if settings_defer_expensive_paint() {
+                return LRESULT(0);
+            }
             let to_warm = {
                 let state = STATE.lock().unwrap_or_else(|e| e.into_inner());
                 state.as_ref().and_then(|s| {

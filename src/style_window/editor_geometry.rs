@@ -192,21 +192,39 @@ pub(super) fn hex_edit_rect(hwnd: HWND, row_index: usize) -> RECT {
     }
 }
 
+// Compute the painted frame and slider center in the same logical coordinate
+// space. The extra two DIPs of height keep a native EDIT's font and its
+// rectangular background away from the antialiased rounded outline.
+pub(super) fn rgba_frame_at_dpi(dpi: u32, editor_y: i32, channel_index: usize) -> RECT {
+    let scale_px = |v: i32| ((i64::from(v) * i64::from(dpi.max(96)) + 48) / 96) as i32;
+    let center = editor_y + 44 + channel_index as i32 * SETTINGS_EDITOR_CHANNEL_GAP;
+    RECT {
+        left: scale_px(812),
+        top: scale_px(center - 14),
+        right: scale_px(920),
+        bottom: scale_px(center + 14),
+    }
+}
+
 pub(super) fn numeric_edit_frame_rect(hwnd: HWND, section: Section, channel_index: usize) -> RECT {
-    let top = editor_top(section) + 29 + channel_index as i32 * SETTINGS_EDITOR_CHANNEL_GAP;
-    rect(hwnd, 812, top, 920, top + 26)
+    rgba_frame_at_dpi(window_dpi(hwnd), editor_top(section), channel_index)
 }
 
 // Shared helpers relocated verbatim from the settings parent module.
 
-pub(super) fn numeric_edit_rect(hwnd: HWND, section: Section, channel_index: usize) -> RECT {
-    let frame = numeric_edit_frame_rect(hwnd, section, channel_index);
+pub(super) fn rgba_edit_inner_rect(frame: RECT, horizontal: i32, vertical: i32) -> RECT {
     RECT {
-        left: frame.left + scale(hwnd, 3),
-        top: frame.top + scale(hwnd, 3),
-        right: frame.right - scale(hwnd, 3),
-        bottom: frame.bottom - scale(hwnd, 3),
+        left: frame.left + horizontal,
+        top: frame.top + vertical,
+        right: frame.right - horizontal,
+        bottom: frame.bottom - vertical,
     }
+}
+
+pub(super) fn numeric_edit_rect(hwnd: HWND, section: Section, channel_index: usize) -> RECT {
+    // Keep the native rectangular child outside the curved corner region.
+    rgba_edit_inner_rect(numeric_edit_frame_rect(hwnd, section, channel_index),
+        scale(hwnd, 6), scale(hwnd, 3))
 }
 
 // A standard single-line EDIT only supports horizontal ES_CENTER; EM_SETRECT
@@ -239,5 +257,35 @@ pub(super) fn corner_radius_max_for_section(
         Section::Tooltip => Some(tooltip_corner_radius_max()),
         Section::Progress => Some(progress_corner_radius_max(preset)),
         _ => None,
+    }
+}
+
+#[cfg(test)]
+mod rgba_geometry_tests {
+    use super::*;
+
+    #[test]
+    fn rgba_frames_keep_complete_borders_at_fractional_dpi() {
+        for dpi in [96u32, 120, 144, 168, 192, 240] {
+            let px = |v: i32| ((i64::from(v) * i64::from(dpi) + 48) / 96) as i32;
+            for section in [Section::Panel, Section::Tooltip, Section::Text, Section::Progress, Section::Interaction] {
+                let editor_y = editor_top(section);
+                let mut previous_bottom = px(editor_y);
+                for index in 0..4 {
+                    let frame = rgba_frame_at_dpi(dpi, editor_y, index);
+                    let inner = rgba_edit_inner_rect(frame, px(6), px(3));
+                    let native = centered_single_line_edit_rect(inner, px(18), px(4));
+                    let center = editor_y + 44 + index as i32 * SETTINGS_EDITOR_CHANNEL_GAP;
+                    let track_center = (px(center - 2) + px(center + 2)) / 2;
+                    assert!(((frame.top + frame.bottom) / 2 - track_center).abs() <= 1);
+                    assert!(frame.top - previous_bottom >= px(3));
+                    assert!(native.left >= frame.left + px(6) && native.right <= frame.right - px(6));
+                    assert!(native.top >= frame.top + px(3) && native.bottom <= frame.bottom - px(3));
+                    assert!(native.bottom > native.top && native.right > native.left);
+                    assert!(px(editor_y + SETTINGS_EDITOR_HEIGHT) - frame.bottom >= px(9));
+                    previous_bottom = frame.bottom;
+                }
+            }
+        }
     }
 }

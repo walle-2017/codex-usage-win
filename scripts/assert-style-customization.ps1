@@ -1656,7 +1656,7 @@ if ($styleWindow -match 'Manage refresh, display, alerts, and application behavi
     throw 'Settings pages must keep the shared right pane and connected General choice groups plus half-width cards.'
 }
 if ($styleWindow -notmatch 'SETTINGS_EDITOR_HEIGHT: i32 = 164' -or
-    $styleWindow -notmatch 'SETTINGS_EDITOR_CHANNEL_GAP: i32 = 30' -or
+    $styleWindow -notmatch 'SETTINGS_EDITOR_CHANNEL_GAP: i32 = 32' -or
     $styleWindow -notmatch 'client\.bottom - scale\(hwnd, 24\)' -or
     $styleWindow -notmatch 'editor\.bottom = editor\.bottom\.min\(safe_bottom\)') {
     throw 'Appearance editors must keep compact shared channel spacing and a bottom safety margin.'
@@ -1929,4 +1929,27 @@ if ($windowProduction -notmatch 'render_taskbar_text' -or
     $windowProduction -match 'repair_taskbar_text' -or
     $windowProduction -match 'draw_layered_antialiased_text') {
     throw 'Taskbar text must use the final DirectWrite coverage path without obsolete rasterization experiments.'
+}
+
+# RGBA frames and native child regions must remain separated at fractional DPI.
+if ($editorGeometry -notmatch 'fn rgba_frame_at_dpi\(' -or
+    $editorGeometry -notmatch 'fn rgba_edit_inner_rect\(' -or
+    $editorGeometry -notmatch 'fn rgba_frames_keep_complete_borders_at_fractional_dpi\(' -or
+    $editorLayout -notmatch 'SetWindowRgn\(edit, region, redraw\)' -or
+    $editorLayout -notmatch 'fn refresh_settings_ui_font\(' -or
+    $lifecycleEvents -notmatch 'refresh_settings_ui_font\(hwnd\);\s*layout_numeric_edits\(hwnd\);') {
+    throw 'RGBA frame geometry, native edit clipping and DPI font refresh must be preserved.'
+}
+
+# Cross-monitor geometry updates must not synchronously repaint twice.
+if ($lifecycleEvents -notmatch 'struct GeometryUpdateGuard' -or
+    $lifecycleEvents -notmatch 'if !settings_geometry_update_active\(\)' -or
+    $lifecycleEvents -notmatch 'WM_ENTERSIZEMOVE\s*=>' -or
+    $lifecycleEvents -notmatch 'WM_EXITSIZEMOVE\s*=>' -or
+    $lifecycleEvents -notmatch 'fn geometry_update_guard_suppresses_nested_size_layout\(' -or
+    $lifecycleEvents -notmatch 'fn move_loop_defers_cache_warmup_until_exit\(' -or
+    $lifecycleEvents -match 'redraw_settings_window\(hwnd\)' -or
+    $timerEvents -notmatch 'if settings_defer_expensive_paint\(\)' -or
+    $editorLayout -notmatch 'let redraw = !settings_geometry_update_active\(\)') {
+    throw 'Cross-monitor move/size must coalesce layout, invalidate without synchronous redraw, and defer speculative cache work.'
 }

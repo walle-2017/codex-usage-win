@@ -63,14 +63,16 @@ pub(super) unsafe fn paint_numeric_edit_frames(
 
     for index in 0..4 {
         let frame = numeric_edit_frame_rect(hwnd, section, index);
-        fill_rounded_rect(hdc, frame, background, scale(hwnd, 6));
-        draw_rounded_outline_rect(
-            hdc,
-            frame,
-            if focused == Some(index) { accent } else { border },
-            scale(hwnd, 6),
-            1,
-        );
+        let outline = if focused == Some(index) { accent } else { border };
+        let radius = scale(hwnd, 6);
+        // Paint fill and stroke in one DC binding, so both use identical
+        // physical-pixel bounds and the outline is never a separate blit.
+        if !native_interop::draw_antialiased_rounded_rect(
+            hdc, frame, radius as f32, Some(background), Some((outline, 1.0)),
+        ) {
+            fill_rounded_rect(hdc, frame, background, radius);
+            draw_rounded_outline_rect(hdc, frame, outline, radius, 1);
+        }
     }
 }
 

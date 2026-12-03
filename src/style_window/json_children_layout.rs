@@ -47,10 +47,15 @@ pub(super) fn layout_settings_children(hwnd: HWND) {
                 | if visible { SWP_SHOWWINDOW } else { SWP_HIDEWINDOW },
         );
         if visible {
-            let _ = RedrawWindow(
-                page, None, HRGN::default(),
-                RDW_INVALIDATE | RDW_ERASE | RDW_UPDATENOW,
-            );
+            // Keep synchronous pane reveal on navigation. During geometry
+            // changes the pane is already active; the parent will invalidate
+            // all children once their positions have been committed.
+            let flags = if settings_geometry_update_active() {
+                RDW_INVALIDATE | RDW_ERASE
+            } else {
+                RDW_INVALIDATE | RDW_ERASE | RDW_UPDATENOW
+            };
+            let _ = RedrawWindow(page, None, HRGN::default(), flags);
         }
 
         let json_rect = json_edit_text_rect(hwnd);

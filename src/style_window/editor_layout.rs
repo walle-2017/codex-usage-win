@@ -3,6 +3,75 @@
 
 use super::*;
 
+pub(super) unsafe fn create_settings_ui_font(hwnd: HWND, language: LanguageId) -> HFONT {
+    let face = native_interop::wide_str(fonts::face(fonts::FontRole::Ui, Some(language)));
+    CreateFontW(
+        -scale(hwnd, 14),
+        0, 0, 0, FW_NORMAL.0 as i32, 0, 0, 0,
+        DEFAULT_CHARSET.0 as u32,
+        OUT_TT_PRECIS.0 as u32,
+        CLIP_DEFAULT_PRECIS.0 as u32,
+        CLEARTYPE_QUALITY.0 as u32,
+        (DEFAULT_PITCH.0 | FF_DONTCARE.0) as u32,
+        PCWSTR::from_raw(face.as_ptr()),
+    )
+}
+
+// WM_DPICHANGED must recreate the shared UI font before measuring the EDIT
+// children. Do not hold STATE during synchronous WM_SETFONT messages.
+pub(super) unsafe fn refresh_settings_ui_font(hwnd: HWND) {
+    let Some(language) = ({
+        let state = STATE.lock().unwrap_or_else(|e| e.into_inner());
+        state.as_ref().map(|s| s.snapshot.language)
+    }) else {
+        return;
+    };
+    let font = create_settings_ui_font(hwnd, language);
+    if font.0.is_null() {
+        return;
+    }
+    let controls = {
+        let mut state = STATE.lock().unwrap_or_else(|e| e.into_inner());
+        state.as_mut().map(|s| {
+            let old = std::mem::replace(&mut s.font, font.0 as isize);
+            (old, s.numeric_edits, s.blur_edit, s.corner_edit, s.hex_edits)
+        })
+    };
+    let Some((old, rgba, blur, corner, hex)) = controls else {
+        let _ = DeleteObject(font);
+        return;
+    };
+    for child in rgba.into_iter().chain([blur, corner]).chain(hex) {
+        let _ = SendMessageW(child.to_hwnd(), WM_SETFONT, WPARAM(font.0 as usize), LPARAM(0));
+    }
+    if old != 0 {
+        let _ = DeleteObject(HGDIOBJ(old as *mut _));
+    }
+}
+
+// The parent owns the rounded frame; a native EDIT owns only its inset
+// rectangle. Explicitly constrain its visible region after Win32 sizing,
+// even if EDIT internally expands to its minimum font-dependent height.
+unsafe fn set_rgba_edit_bounds(edit: HWND, bounds: RECT) {
+    let width = bounds.right - bounds.left;
+    let height = bounds.bottom - bounds.top;
+    if width <= 0 || height <= 0 {
+        return;
+    }
+    if SetWindowPos(edit, HWND::default(), bounds.left, bounds.top, width, height,
+        SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOCOPYBITS).is_err() {
+        return;
+    }
+    let region = CreateRectRgn(0, 0, width, height);
+    // Keep the exact same region but batch its redraw with the parent
+    // geometry frame instead of invalidating each RGBA child synchronously.
+    let redraw = !settings_geometry_update_active();
+    if !region.0.is_null() && SetWindowRgn(edit, region, redraw) == 0 {
+        // On success Win32 owns the region; on failure we still own it.
+        let _ = DeleteObject(region);
+    }
+}
+
 // Read the edit's actual selected font, not an assumed 96-DPI line height.
 // This also handles a popup moved between monitors with different DPI and
 // Windows font metrics without relying on EM_SETRECT (multiline-only).
@@ -103,15 +172,7 @@ pub(super) fn layout_numeric_edits(hwnd: HWND) {
             let r = centered_single_line_edit_rect(
                 numeric_edit_rect(hwnd, section, index), font_height, text_padding,
             );
-            let _ = SetWindowPos(
-                edit.to_hwnd(),
-                HWND::default(),
-                r.left,
-                r.top,
-                r.right - r.left,
-                r.bottom - r.top,
-                SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOCOPYBITS,
-            );
+            set_rgba_edit_bounds(edit.to_hwnd(), r);
             let _ = ShowWindow(
                 edit.to_hwnd(),
                 if show_color { SW_SHOW } else { SW_HIDE },
