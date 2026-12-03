@@ -69,11 +69,11 @@ foreach ($Path in @('Cargo.toml', 'scripts/install.ps1', 'scripts/uninstall.ps1'
     Assert-NotContains $Text 'Codex Usage.lnk' "$Path still contains the old shortcut name."
 }
 
-if (-not (Test-Path -LiteralPath 'src/icons/icon.ico' -PathType Leaf)) {
-    throw 'src/icons/icon.ico is required.'
+if (-not (Test-Path -LiteralPath 'assets/app-icons/runtime/icon.ico' -PathType Leaf)) {
+    throw 'assets/app-icons/runtime/icon.ico is required.'
 }
-if ((Get-Item -LiteralPath 'src/icons/icon.ico').Length -lt 1024) {
-    throw 'src/icons/icon.ico is unexpectedly small.'
+if ((Get-Item -LiteralPath 'assets/app-icons/runtime/icon.ico').Length -lt 1024) {
+    throw 'assets/app-icons/runtime/icon.ico is unexpectedly small.'
 }
 
 Write-Output "Branding contract verified: Codex Usage Win / codex-usage-win / v$ExpectedVersion."

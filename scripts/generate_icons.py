@@ -1,4 +1,4 @@
-"""Generate and verify all application icons from the canonical documentation PNG."""
+"""Generate and verify all application icons from the canonical asset PNG."""
 import argparse
 import math
 import hashlib
@@ -7,9 +7,11 @@ from pathlib import Path
 from PIL import Image, ImageChops, ImageStat, ImageFilter
 
 ROOT = Path(__file__).resolve().parents[1]
-DOC_ICON_DIR = ROOT / "docs" / "assets"
-ICON_DIR = ROOT / "src" / "icons"
-SOURCE = DOC_ICON_DIR / "icon.png"
+APP_ICON_DIR = ROOT / "assets" / "app-icons"
+ICON_DIR = APP_ICON_DIR / "runtime"
+STORE_ICON_DIR = APP_ICON_DIR / "store"
+SOURCE = APP_ICON_DIR / "source" / "icon.png"
+STORE_SIZES = (300, 150, 71)
 ICO_SIZES = (16, 20, 24, 32, 40, 48, 64, 128, 256)
 TARGET_SIZES = (16, 20, 24, 30, 32, 36, 40, 44, 48, 60, 64, 72, 80, 96, 256)
 
@@ -163,11 +165,31 @@ def asset_sizes():
     return result
 
 
+def verify_listing_icons(source):
+    expected = {f"store-icon-{size}.png" for size in STORE_SIZES}
+    if {p.name for p in STORE_ICON_DIR.glob("*.png")} != expected:
+        raise ValueError("Unexpected Store listing icon inventory")
+    for size in STORE_SIZES:
+        path = STORE_ICON_DIR / f"store-icon-{size}.png"
+        if path.stat().st_size >= 5_000_000:
+            raise ValueError(f"{path}: exceeds Store image size limit")
+        with Image.open(path) as image:
+            if image.format != "PNG" or image.mode != "RGB":
+                raise ValueError(f"{path}: expected opaque RGB PNG")
+            verify_store_icon(image, source, size, path.name)
+
+
+def generate_listing_icons(source):
+    STORE_ICON_DIR.mkdir(parents=True, exist_ok=True)
+    for size in STORE_SIZES:
+        store_listing_icon(source, size).save(
+            STORE_ICON_DIR / f"store-icon-{size}.png", optimize=True)
+
+
 def verify(source, msix_assets):
     with Image.open(ICON_DIR / "256x256.png") as image:
         verify_image(image, source, "runtime PNG")
-    with Image.open(DOC_ICON_DIR / "store-icon.png") as image:
-        verify_store_icon(image, source)
+    verify_listing_icons(source)
     with Image.open(ICON_DIR / "icon.ico") as image:
         if image.ico.sizes() != {(n, n) for n in ICO_SIZES}:
             raise ValueError("ICO frame sizes do not match")
@@ -190,10 +212,20 @@ def verify(source, msix_assets):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--check", action="store_true", help="Verify without modifying files")
+    parser.add_argument("--store-only", action="store_true", help="Generate or verify only Partner Center listing PNGs")
     parser.add_argument("--msix-assets", type=Path, help="Also verify extracted MSIX Assets directory")
     parser.add_argument("--prepare-msix-assets", type=Path, help="Apply verified Search icon compatibility treatment")
     parser.add_argument("--msix-report", type=Path, help="Prepared asset hash and pixel report")
     args = parser.parse_args()
+    if args.store_only:
+        if args.msix_assets or args.prepare_msix_assets or args.msix_report:
+            parser.error("--store-only cannot be combined with MSIX asset operations")
+        source = source_image()
+        if not args.check:
+            generate_listing_icons(source)
+        verify_listing_icons(source)
+        print("PASS: all three Store listing icons verified")
+        return
     if args.prepare_msix_assets:
         if not args.msix_report or args.check or args.msix_assets:
             parser.error("--prepare-msix-assets requires --msix-report and is a separate operation")
@@ -208,7 +240,7 @@ def main():
         source.save(ICON_DIR / "256x256.png", optimize=True)
         source.save(ICON_DIR / "icon.ico", format="ICO",
                     sizes=[(n, n) for n in ICO_SIZES])
-        store_listing_icon(source).save(DOC_ICON_DIR / "store-icon.png", optimize=True)
+        generate_listing_icons(source)
     verify(source, args.msix_assets)
     if args.msix_report:
         verify_msix_report(args.msix_assets, args.msix_report)

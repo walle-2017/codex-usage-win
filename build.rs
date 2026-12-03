@@ -33,7 +33,8 @@ fn main() {
     let mut res = WindowsResource::new();
     let numeric_version = pack_version(version);
 
-    res.set_icon("src/icons/icon.ico")
+    println!("cargo:rerun-if-changed=assets/app-icons/runtime/icon.ico");
+    res.set_icon("assets/app-icons/runtime/icon.ico")
         .set("FileVersion", version)
         .set("ProductVersion", version)
         .set_version_info(VersionInfo::FILEVERSION, numeric_version)
