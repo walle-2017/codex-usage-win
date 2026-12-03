@@ -58,11 +58,23 @@ foreach ($legacy in @('docs/assets/icon.png', 'docs/assets/store-icon.png', 'src
     }
 }
 $legacyPattern = 'docs[/\\]+assets[/\\]+(icon\.png|store-icon\.png)|src[/\\]+icons[/\\]+|store-listing[/\\]+icons'
-$hits = git -C $root grep -n -I -E $legacyPattern -- . ':(exclude)scripts/assert-audit-contracts.ps1' 2>$null
-if ($LASTEXITCODE -eq 0) {
+# git grep uses exit 1 for no matches (the expected successful audit).
+# Handle that native status explicitly even when PowerShell enables native
+# command error propagation, without swallowing genuine git failures.
+$previousNativeErrorPreference = $PSNativeCommandUseErrorActionPreference
+try {
+    $PSNativeCommandUseErrorActionPreference = $false
+    $hits = git -C $root grep -n -I -E $legacyPattern -- . ':(exclude)scripts/assert-audit-contracts.ps1'
+    $grepExitCode = $LASTEXITCODE
+} finally {
+    $PSNativeCommandUseErrorActionPreference = $previousNativeErrorPreference
+}
+if ($grepExitCode -eq 0) {
     throw "Obsolete icon references remain: $($hits -join '; ')"
 }
-if ($LASTEXITCODE -ne 1) {
-    throw 'git grep failed during icon path validation.'
+if ($grepExitCode -ne 1) {
+    throw "git grep failed during icon path validation (exit $grepExitCode)."
 }
+# GitHub Actions' pwsh wrapper propagates the last native process exit code.
+$global:LASTEXITCODE = 0
 Write-Output 'PASS: audited documentation, dynamic Store packaging, and consolidated icon assets are consistent.'
