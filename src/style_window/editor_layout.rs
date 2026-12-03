@@ -63,7 +63,10 @@ unsafe fn set_rgba_edit_bounds(edit: HWND, bounds: RECT) {
         return;
     }
     let region = CreateRectRgn(0, 0, width, height);
-    if !region.0.is_null() && SetWindowRgn(edit, region, true) == 0 {
+    // Keep the exact same region but batch its redraw with the parent
+    // geometry frame instead of invalidating each RGBA child synchronously.
+    let redraw = !settings_geometry_update_active();
+    if !region.0.is_null() && SetWindowRgn(edit, region, redraw) == 0 {
         // On success Win32 owns the region; on failure we still own it.
         let _ = DeleteObject(region);
     }

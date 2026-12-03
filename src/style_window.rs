@@ -1546,7 +1546,8 @@ mod ui_smoke_tests {
 
     #[test]
     fn settings_lifecycle_router_matches_size_dpi_close_and_destroy_only() {
-        for msg in [WM_DPICHANGED, WM_SIZE, WM_GETMINMAXINFO, WM_CLOSE, WM_DESTROY] {
+        for msg in [WM_DPICHANGED, WM_SIZE, WM_ENTERSIZEMOVE, WM_EXITSIZEMOVE,
+            WM_GETMINMAXINFO, WM_CLOSE, WM_DESTROY] {
             assert!(is_settings_lifecycle_message(msg),
                 "missing lifecycle message: {msg:#X}");
             assert!(!is_settings_input_message(msg),

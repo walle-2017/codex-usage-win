@@ -340,7 +340,8 @@ pub(super) unsafe fn paint(hwnd: HWND) {
     // can then start the animation without blocking on SVG/Direct2D rendering.
     // This runs after presenting the normal frame, so cache preparation only
     // touches the offscreen DC and cannot overwrite what the user sees.
-    if !submenu_only && !desktop_submenu_active && !discard_pending &&
+    if !settings_defer_expensive_paint()
+        && !submenu_only && !desktop_submenu_active && !discard_pending &&
         !matches!(section, Section::General | Section::Json)
     {
         let cache_key = SubmenuCardKey::new(hwnd, width, height, &snapshot);
@@ -358,7 +359,8 @@ pub(super) unsafe fn paint(hwnd: HWND) {
     }
     // Prepare gallery variants via a deferred idle message. No costly
     // gallery rasterization is performed from the 60Hz animation paint path.
-    if section == Section::Preset && !desktop_submenu_active
+    if !settings_defer_expensive_paint()
+        && section == Section::Preset && !desktop_submenu_active
         && !desktop_submenu_final_frame_pending && !discard_pending
         && !preset_gallery_cache_ready(hwnd, width, height, &snapshot)
     {
