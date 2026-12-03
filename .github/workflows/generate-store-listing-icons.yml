@@ -1,0 +1,33 @@
+name: Generate Store listing icons (one-time)
+on:
+  push:
+    branches: [maintenance/store-listing-icons]
+    paths: ['.github/workflows/generate-store-listing-icons.yml']
+permissions:
+  contents: write
+jobs:
+  generate:
+    if: github.repository == 'walle-2017/codex-usage-win'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Generate and verify icons
+        run: |
+          python -m pip install Pillow==11.3.0
+          python store-listing/icons/generate.py
+          python store-listing/icons/generate.py --check
+          python - <<'PY'
+          from PIL import Image, ImageChops
+          with Image.open('docs/assets/store-icon.png') as a, Image.open('store-listing/icons/store-icon-300.png') as b:
+              assert ImageChops.difference(a.convert('RGB'), b.convert('RGB')).getbbox() is None
+          PY
+      - name: Commit generated listing images
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add store-listing/icons/store-icon-300.png store-listing/icons/store-icon-150.png store-listing/icons/store-icon-71.png
+          git diff --cached --quiet || git commit -m "Generate and verify three opaque Store listing PNGs"
+          git push origin HEAD:refs/heads/maintenance/store-listing-icons
